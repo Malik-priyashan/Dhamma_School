@@ -4,6 +4,13 @@ import { recaptchaAction, verifyRecaptcha } from '../../../../lib/recaptcha';
 const DEFAULT_PRODUCTION_BACKEND_URL = 'https://dhamma-school-be.vercel.app';
 const MAX_PROXY_BODY_BYTES = 8 * 1024 * 1024;
 
+async function isMissingDocumentRoute(response: Response, method: string) {
+  if (response.status !== 404) return false;
+  if (!response.headers.get('content-type')?.includes('application/json')) return true;
+  const body = await response.clone().json().catch(() => null);
+  return typeof body?.message === 'string' && body.message.startsWith(`Cannot ${method} /`);
+}
+
 async function readBodyWithLimit(req: NextRequest): Promise<ArrayBuffer | null> {
   if (!req.body) return new ArrayBuffer(0);
   const reader = req.body.getReader();
@@ -62,6 +69,7 @@ async function proxyRequest(req: NextRequest, _params: { path: string[] }) {
   // Keep backend base path (for example "/api") and retry common hosted variants.
   const targetHost = resolveBackendBaseUrl();
   const pathSegments = (_params.path || []).filter(Boolean);
+  const isDocumentRequest = pathSegments[0] === 'student' && pathSegments[2] === 'uploads';
   const isContactReplyPath = pathSegments[0] === 'contact-us' && pathSegments[pathSegments.length - 1] === 'reply';
   const forwardPath = isContactReplyPath ? 'contact-us' : pathSegments.join('/');
 
@@ -124,6 +132,16 @@ async function proxyRequest(req: NextRequest, _params: { path: string[] }) {
       });
 
       response = attempted;
+      if (isDocumentRequest) {
+        if (!(await isMissingDocumentRoute(attempted, req.method))) break;
+        if (i === candidateUrls.length - 1) {
+          return Response.json(
+            { code: 'DOCUMENT_ROUTE_UNAVAILABLE' },
+            { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
+          );
+        }
+        continue;
+      }
       if (attempted.status !== 404 || i === candidateUrls.length - 1) {
         break;
       }
@@ -165,6 +183,13 @@ async function proxyRequest(req: NextRequest, _params: { path: string[] }) {
     });
   } catch (error) {
     console.error('Proxy Error:', error);
+    const cause = error instanceof Error ? error.cause as NodeJS.ErrnoException | undefined : undefined;
+    if (process.env.NODE_ENV === 'development' && isLocalBackendUrl(targetHost) && cause?.code === 'ECONNREFUSED') {
+      return Response.json({
+        error: 'Proxy Request Failed',
+        message: 'Cannot reach the local backend. Start the backend and check its database connection.',
+      }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+    }
     return new Response(JSON.stringify({ error: 'Proxy Request Failed' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json' }
