@@ -84,10 +84,10 @@ export default function LoginPage() {
         className="hidden md:flex md:w-1/2 bg-black text-white p-16 flex-col justify-between relative overflow-hidden"
       >
         <Image
-          src="/hero/Lord%20Buddha.jpg"
+          src="/images/lord-buddha.jpg"
           alt=""
           fill
-          priority
+          preload
           sizes="50vw"
           className="object-cover"
         />

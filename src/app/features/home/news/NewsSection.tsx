@@ -207,7 +207,7 @@ export default function NewsSection({ mode = "preview" }: NewsSectionProps) {
             ? (item as any).descriptionSi || (item as any).description_si || item.description || item.content || item.body || item.summary || ""
             : item.description || item.content || item.body || item.summary || ""
         );
-        const image = String(item.image || item.imageUrl || item.bannerImage || item.thumbnail || item.photo || "");
+        const image = String(item.image || item.imageUrl || item.bannerImage || item.thumbnail || item.photo || "").trim();
         const dateSource = item.happenedDate || item.createdAt || item.date;
         const dateLabel = formatDateLabel(dateSource);
         const dateMs = getDateMs(dateSource);
@@ -217,7 +217,7 @@ export default function NewsSection({ mode = "preview" }: NewsSectionProps) {
           id: String(item.id || item._id || `news-${index}-${title}`),
           title,
           description,
-          image: image || "/hero/download.jpg",
+          image: image || "/logo/logo.jpeg",
           href: toLocalizedHref(String(item.href || item.slug || "/student/announcing")),
           dateLabel,
           dateMs,
