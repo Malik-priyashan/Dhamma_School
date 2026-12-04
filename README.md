@@ -17,7 +17,9 @@ The site loads reCAPTCHA v3 and shows Google's badge in the bottom-right corner.
 
 The footer displays the exact coordinates from the school's shared Google Maps pin and links to that location. To use the Google Maps Embed API, enable it in Google Cloud and set `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` to a browser key restricted to your website and that API. Without a key, the footer uses a Google Maps embed of the same coordinates.
 
-First, run the development server:
+For local login, run `npm run start:dev` in the sibling `backend` directory. The backend listens on `http://localhost:3000` after connecting to PostgreSQL. If it fails to start, check its terminal output and confirm it can reach the database configured by `DATABASE_URL`.
+
+Then run the frontend development server:
 
 ```bash
 npm run dev
@@ -29,7 +31,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3001](http://localhost:3001) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

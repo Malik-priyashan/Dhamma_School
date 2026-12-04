@@ -8,6 +8,7 @@ import { getUserRole } from "../../../lib/authUtils";
 import LoadingPage from "../../components/ui/LoadingPage";
 import { promoteStudentGrades } from "../../features/students/api/studentsApi";
 import DashboardOverview from "../../features/admin/DashboardOverview";
+import StudentFormNavigationSettings from "../../features/admin/StudentFormNavigationSettings";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -65,6 +66,7 @@ export default function AdminPage() {
           </div>
         </header>
         <DashboardOverview refreshKey={dashboardRefresh} />
+        <StudentFormNavigationSettings />
 
         <section className="flex flex-col gap-5 rounded-[28px] border border-rose-100 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
           <div className="flex items-start gap-4"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">

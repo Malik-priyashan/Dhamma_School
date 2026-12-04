@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { fetchCurrentUser } from "../../../features/auth/api/authApi";
 import { fetchMyStudents } from "../../../features/students/api/studentsApi";
 import { fetchMarksByStudent } from "../../../features/teacher/student-marks/api/marksApi";
+import { StudentDocumentsSection } from "../../../features/student-documents/StudentDocumentsSection";
+import type { StudentDTO } from "../../../features/studentform/types/types";
 
 interface MarkRow {
   academicYear: string;
@@ -19,8 +21,9 @@ export default function StudentMarksPage() {
   const locale = useLocale();
   const t = useTranslations();
   
-  const [students, setStudents] = useState<any[]>([]);
-  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [students, setStudents] = useState<StudentDTO[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<StudentDTO | null>(null);
+  const [studentOptionsStatus, setStudentOptionsStatus] = useState<"loading" | "ready" | "error">("loading");
   const [studentId, setStudentId] = useState<string | null>(null);
   const [studentName, setStudentName] = useState<string>("");
   const [allMarks, setAllMarks] = useState<MarkRow[]>([]);
@@ -42,6 +45,7 @@ export default function StudentMarksPage() {
           const myStudents = await fetchMyStudents();
           if (!active) return;
           setStudents(myStudents);
+          setStudentOptionsStatus("ready");
 
           if (myStudents.length > 0) {
             setSelectedStudent(myStudents[0]);
@@ -53,11 +57,13 @@ export default function StudentMarksPage() {
             setStudentName(user.fullName || "Student");
           }
         } else {
+          setStudentOptionsStatus("error");
           setError(t('user_not_found') ?? 'User not found');
           setLoading(false);
         }
       } catch (e) {
         if (!active) return;
+        setStudentOptionsStatus("error");
         console.error(e);
         setError(t('failed_to_load_user') ?? 'Failed to load user');
         setLoading(false);
@@ -529,6 +535,12 @@ export default function StudentMarksPage() {
           )}
         </div>
 
+        <div className="flex justify-end">
+          <a href="#documents" className="rounded-lg px-3 py-2 text-sm font-semibold text-sky-800 underline underline-offset-4 hover:text-sky-950">
+            {t("student_documents.heading")}
+          </a>
+        </div>
+
         {/* Content Area */}
         {loading ? (
           <div role="status" aria-live="polite" className="relative min-h-[300px] overflow-hidden rounded-3xl border border-slate-200 bg-white px-6 py-10 shadow-sm sm:px-10">
@@ -696,6 +708,7 @@ export default function StudentMarksPage() {
             </div>
           </div>
         )}
+        <StudentDocumentsSection students={students} status={studentOptionsStatus} />
       </div>
     </div>
   );

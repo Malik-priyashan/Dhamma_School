@@ -22,6 +22,12 @@ interface CircularGalleryProps extends HTMLAttributes<HTMLDivElement> {
   autoRotateSpeed?: number;
 }
 
+function getCardOpacity(angle: number, visibleAngle: number) {
+  const relativeAngle = ((angle % 360) + 360) % 360;
+  const distanceFromFront = Math.min(relativeAngle, 360 - relativeAngle);
+  return Math.min(1, Math.max(0, (visibleAngle - distanceFromFront) / 25));
+}
+
 const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
   ({ items, className, radius = 410, autoRotateSpeed = 0.04, ...props }, ref) => {
     const [isInteracting, setIsInteracting] = useState(false);
@@ -31,6 +37,14 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
 
     // Keep track of current dimensions for responsiveness
     const [dimensions, setDimensions] = useState({ cardWidth: 240, cardHeight: 320, radius: 410 });
+    const anglePerItem = 360 / Math.max(items.length, 1);
+    // Tangent spacing lets the ring grow as more cards are added.
+    const spacingRadius = items.length > 2
+      ? (dimensions.cardWidth + 72) / (2 * Math.tan(Math.PI / items.length))
+      : 0;
+    const ringRadius = Math.max(dimensions.radius, spacingRadius);
+    const perspective = Math.max(1800, ringRadius * 5);
+    const visibleAngle = Math.max(65, anglePerItem / 2 + 15);
 
     const containerRef = useRef<HTMLDivElement>(null);
     const ringRef = useRef<HTMLDivElement>(null);
@@ -89,7 +103,7 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
             cardWidth = 140;
             cardHeight = 190;
             // Increase radius slightly on small screens to create spacing
-    computedRadius = Math.max(radius * 1.08, 210);
+            computedRadius = Math.max(radius * 1.08, 210);
           } else if (width < 768) {
             // Tablets / large phones
             cardWidth = 185;
@@ -148,8 +162,7 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
     // Animation Loop
     useEffect(() => {
       if (!isVisible || !isPageVisible) return;
-      let lastCardUpdate = 0;
-      const autoRotate = (time: number) => {
+      const autoRotate = () => {
         let nextTarget = targetRotationRef.current;
         if (!isInteracting) {
           nextTarget += autoRotateSpeed;
@@ -168,21 +181,14 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
         rotationRef.current = rotation;
         if (ringRef.current) ringRef.current.style.transform = `rotateY(${rotation}deg)`;
 
-        // Animate the existing elements directly so the whole gallery is not
-        // rendered by React on every animation frame.
-        if (time - lastCardUpdate >= 50) {
-          lastCardUpdate = time;
-          const anglePerItem = items.length ? 360 / items.length : 0;
-          cardRefs.current.forEach((card, index) => {
-            if (!card) return;
-            const relativeAngle = (index * anglePerItem + rotation % 360 + 360) % 360;
-            const normalizedAngle = Math.abs(relativeAngle > 180 ? 360 - relativeAngle : relativeAngle);
-            card.style.opacity = String(normalizedAngle > 90
-              ? Math.max(0, 1 - (normalizedAngle - 90) / 35) * 0.8
-              : Math.max(0.15, 1 - normalizedAngle / 90));
-            card.style.pointerEvents = normalizedAngle > 80 ? 'none' : 'auto';
-          });
-        }
+        // Update visibility with the rotation so rear cards stay hidden while dragging.
+        cardRefs.current.forEach((card, index) => {
+          if (!card) return;
+          const opacity = getCardOpacity(index * anglePerItem + rotation, visibleAngle);
+          const visibility = opacity > 0 ? 'visible' : 'hidden';
+          if (card.style.visibility !== visibility) card.style.visibility = visibility;
+          if (opacity > 0) card.style.opacity = String(opacity);
+        });
         animationFrameRef.current = requestAnimationFrame(autoRotate);
       };
 
@@ -193,7 +199,7 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
           cancelAnimationFrame(animationFrameRef.current);
         }
       };
-    }, [isInteracting, autoRotateSpeed, isVisible, isPageVisible, items.length]);
+    }, [isInteracting, autoRotateSpeed, isVisible, isPageVisible, anglePerItem, visibleAngle]);
 
     // Pointer Interaction Handlers for drag/swipe support
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -262,8 +268,6 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
       }, 3000);
     };
 
-    const anglePerItem = items.length ? 360 / items.length : 0;
-
     return (
       <div
         ref={(el) => {
@@ -279,7 +283,7 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
           isDragging ? "cursor-grabbing" : "cursor-grab",
           className
         )}
-        style={{ perspective: '1800px', touchAction: 'pan-y' }}
+        style={{ perspective: `${perspective}px`, touchAction: 'pan-y' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -295,19 +299,7 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
         >
           {items.map((item, i) => {
             const itemAngle = i * anglePerItem;
-            const relativeAngle = (itemAngle + 360) % 360;
-            const normalizedAngle = Math.abs(relativeAngle > 180 ? 360 - relativeAngle : relativeAngle);
-
-            // Hide back-facing cards cleanly to avoid clutter
-            let opacity = 1;
-            if (normalizedAngle > 90) {
-              opacity = Math.max(0, 1 - (normalizedAngle - 90) / 35) * 0.8;
-            } else {
-              opacity = Math.max(0.15, 1 - normalizedAngle / 90);
-            }
-
-            // Disable pointer interactions for cards that are far at the back
-            const pointerEvents = normalizedAngle > 80 ? 'none' : 'auto';
+            const opacity = getCardOpacity(itemAngle, visibleAngle);
 
             return (
               <div
@@ -328,22 +320,20 @@ const CircularGallery = React.forwardRef<HTMLDivElement, CircularGalleryProps>(
                     handleCardClick(itemAngle);
                   }
                 }}
-                className="absolute transition-all duration-300 ease-out hover:scale-105 hover:shadow-sky-200/50 hover:shadow-2xl group"
+                className="group absolute"
                 style={{
                   width: `${dimensions.cardWidth}px`,
                   height: `${dimensions.cardHeight}px`,
-                  transform: `rotateY(${itemAngle}deg) translateZ(${dimensions.radius}px)`,
+                  transform: `rotateY(${itemAngle}deg) translateZ(${ringRadius}px)`,
                   left: '50%',
                   top: '50%',
                   marginLeft: `-${dimensions.cardWidth / 2}px`,
                   marginTop: `-${dimensions.cardHeight / 2}px`,
                   opacity,
-                  pointerEvents,
-                  // Let CSS handle normal hover transition, but disable transition on transform during active dragging
-                  transition: isDragging ? 'opacity 0.2s linear' : 'opacity 0.3s linear, transform 0.3s ease-out, margin 0.3s ease-out, width 0.3s ease-out, height 0.3s ease-out',
+                  visibility: opacity > 0 ? 'visible' : 'hidden',
                 }}
               >
-                <div className="relative h-full w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-slate-50 shadow-2xl backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/40">
+                <div className="relative h-full w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-slate-50 shadow-lg transition-shadow group-hover:shadow-sky-200/70 dark:border-slate-800 dark:bg-slate-900/40">
                   <img
                     src={item.photo.url}
                     alt={item.photo.text}

@@ -362,7 +362,7 @@ export default function YouTubeVideos() {
                 animate="show"
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 items-stretch"
               >
-                {videos.slice(0, visibleCount).map((v) => (
+                {videos.slice(0, visibleCount).map((v, index) => (
                   <motion.button
                     key={v.id}
                     variants={cardVariants}
@@ -375,6 +375,8 @@ export default function YouTubeVideos() {
                         alt={v.title || 'Video thumbnail'}
                         width={1280}
                         height={720}
+                        sizes="(min-width: 1280px) 405px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        loading={index < 3 ? 'eager' : 'lazy'}
                         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-900/10 to-transparent opacity-90 transition-opacity duration-300 group-hover:opacity-100" />

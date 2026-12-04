@@ -5,6 +5,7 @@ import { StudentDTO, Sibling } from "../../studentform/types/types";
 import { updateStudent } from "../api/studentsApi";
 import { normalizeDto } from "../../studentform/dto/dto";
 import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "../../../../config";
+import { StudentDocumentList } from "../../student-documents/StudentDocumentList";
 
 export default function StudentCard({
   student,
@@ -473,6 +474,8 @@ export default function StudentCard({
               {renderField("Medicine", "medicine")}
             </div>
           </section>
+
+          {student.id && <StudentDocumentList key={student.id} studentId={student.id} />}
         </div>
       </div>
     </div>
