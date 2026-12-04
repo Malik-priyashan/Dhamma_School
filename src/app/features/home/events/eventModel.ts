@@ -158,7 +158,7 @@ function getMainImage(item: HomeEventsApiItem, galleryImages: string[]) {
 
   if (explicitImage) return explicitImage;
 
-  return galleryImages[0] || "/hero/Lord%20Buddha.jpg";
+  return galleryImages[0] || "/images/lord-buddha.jpg";
 }
 
 function toLocalizedHref(locale: string, href: string) {
