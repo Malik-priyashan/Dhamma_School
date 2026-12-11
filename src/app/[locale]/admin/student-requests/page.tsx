@@ -68,12 +68,16 @@ export default function StudentRequestsPage() {
     e.stopPropagation();
     if (!req.gender) return alert("Select girl or boy before approving.");
     if (!Array.from({ length: 11 }, (_, i) => String(i + 1)).includes(req.grade || '')) return alert("Select a grade from 1 to 11 before approving.");
-    if (!confirm("Are you sure you want to accept this student request and save to the student table?")) return;
+    const feeFromHistory = req.registrationPayment == null ? req.registrationPaymentAtSubmission : null;
+    const confirmation = feeFromHistory == null
+      ? "Are you sure you want to accept this student request and save to the student table?"
+      : `Accept this student request and save the registration fee of LKR ${feeFromHistory} that was in effect when it was submitted?`;
+    if (!confirm(confirmation)) return;
     
     setProcessingId(req.id || null);
     try {
       if (req.id) {
-        await acceptStudentRequest(req.id, req);
+        await acceptStudentRequest(req.id, req, feeFromHistory ?? undefined);
       }
       alert("Student accepted and successfully saved to student database!");
       refetch();

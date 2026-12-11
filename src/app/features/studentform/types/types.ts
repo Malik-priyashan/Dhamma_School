@@ -44,6 +44,7 @@ export interface StudentDTO {
   medicine?: string;
 
   registrationPayment?: number;
+  registrationPaymentId?: string;
   registrationDate?: string;
 
   indexNo?: string;

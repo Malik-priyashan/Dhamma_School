@@ -10,6 +10,8 @@ export interface StudentRequest {
   libraryNo?: string;
   house?: string;
   registrationDate?: string;
+  registrationPayment?: number | null;
+  registrationPaymentAtSubmission?: number | null;
   studentActiveMonitor?: string;
   address?: string;
   phone?: string;

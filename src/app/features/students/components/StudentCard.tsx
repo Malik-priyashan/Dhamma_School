@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { StudentDTO, Sibling } from "../../studentform/types/types";
-import { updateStudent } from "../api/studentsApi";
+import { getStudentById, updateStudent } from "../api/studentsApi";
 import { normalizeDto } from "../../studentform/dto/dto";
 import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "../../../../config";
 import { StudentDocumentList } from "../../student-documents/StudentDocumentList";
@@ -21,7 +21,27 @@ export default function StudentCard({
   const [isSaving, setIsSaving] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [feeLookup, setFeeLookup] = useState<{ studentId: string; amount?: number; failed?: boolean }>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const feeLookupStudentId = student?.registrationPayment == null ? student?.id : undefined;
+
+  useEffect(() => {
+    if (!feeLookupStudentId) return;
+
+    const controller = new AbortController();
+    getStudentById(feeLookupStudentId, controller.signal)
+      .then((details) => {
+        if (controller.signal.aborted) return;
+        setFeeLookup({
+          studentId: feeLookupStudentId,
+          amount: details?.registrationPayment ?? details?.registrationPaymentAtSubmission,
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeeLookup({ studentId: feeLookupStudentId, failed: true });
+      });
+    return () => controller.abort();
+  }, [feeLookupStudentId]);
 
   useEffect(() => {
     if (student) {
@@ -192,7 +212,12 @@ export default function StudentCard({
       );
     }
 
-    const displayValue = formatValue(name as string, student[name]);
+    let displayValue = formatValue(name, student[name]);
+    if (name === "registrationPayment" && feeLookupStudentId) {
+      if (feeLookup?.studentId !== feeLookupStudentId) displayValue = "Loading fee...";
+      else if (feeLookup.failed) displayValue = "Unable to load fee";
+      else displayValue = formatValue(name, feeLookup.amount);
+    }
     return (
       <div className="flex flex-col">
         <label className="mb-2 text-sm font-semibold text-slate-700">{label}</label>

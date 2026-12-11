@@ -1,27 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { StepProps } from "../types/types";
 import { useTranslations } from "next-intl";
 import { getLatestRegistrationPaymentAmount } from "../api/studentRequestApi";
 
 export default function Step4({ data, onChange, onReadRules }: StepProps & { onReadRules: () => void }) {
   const t = useTranslations();
-  const [loadingAmt, setLoadingAmt] = useState(false);
+  const [loadingAmt, setLoadingAmt] = useState(true);
+  const saveFee = useEffectEvent((amount: number, id?: string) => {
+    onChange('registrationPayment', amount);
+    onChange('registrationPaymentId', id);
+  });
 
   useEffect(() => {
     let active = true;
     const fetchAmount = async () => {
       try {
-        setLoadingAmt(true);
         const res = await getLatestRegistrationPaymentAmount();
-        console.log("Fetched payment amount response:", res); // Debug log
-        
-        if (active && res) {
+        if (active && res != null) {
           // Handle different possible response formats: { amount: 1000 } or { fee: 1000 } or { registrationPayment: 1000 }
           const arr = Array.isArray(res) ? res : (res && Array.isArray(res.data) ? res.data : (res && Array.isArray(res.content) ? res.content : null));
           
           let extractedAmount = null;
+          let paymentId: string | undefined;
           
           if (arr && arr.length > 0) {
             // Sort by createdAt descending to get the latest
@@ -35,19 +37,17 @@ export default function Step4({ data, onChange, onReadRules }: StepProps & { onR
               return 0; // fallback if no date
             });
             const latest = sortedArr[0];
-            extractedAmount = Number(latest.amount) || Number(latest.registrationPayment) || Number(latest.payment) || Number(latest.fee);
+            extractedAmount = Number(latest.amount ?? latest.registrationPayment ?? latest.payment ?? latest.fee ?? NaN);
+            paymentId = typeof latest.id === 'string' ? latest.id : undefined;
           } else if (res && !Array.isArray(res) && typeof res === 'object') {
-            extractedAmount = Number(res.amount) || Number(res.registrationPayment) || Number(res.payment) || Number(res.fee);
+            extractedAmount = Number(res.amount ?? res.registrationPayment ?? res.payment ?? res.fee ?? NaN);
+            paymentId = typeof res.id === 'string' ? res.id : undefined;
           } else if (typeof res === 'number' || (typeof res === 'string' && !isNaN(Number(res)) && res !== '')) {
             extractedAmount = Number(res);
           }
 
-          if (extractedAmount !== null && !isNaN(extractedAmount)) {
-            // Force the value unconditionally on mount to beat local storage caches
-            onChange('registrationPayment', extractedAmount);
-            console.log("Successfully extracted amount:", extractedAmount);
-          } else {
-            console.warn("Could not extract a valid amount from:", res);
+          if (extractedAmount !== null && Number.isFinite(extractedAmount)) {
+            saveFee(extractedAmount, paymentId);
           }
         }
       } catch (err) {

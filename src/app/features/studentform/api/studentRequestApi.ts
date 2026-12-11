@@ -16,7 +16,14 @@ export async function submitStudentRequest(dto: StudentDTO) {
 
   if (!res.ok) {
     const text = await res.text().catch(() => null);
-    throw new Error(text || `Request failed with status ${res.status}`);
+    let message = text;
+    try {
+      const error = JSON.parse(text ?? "null");
+      if (typeof error?.message === "string") message = error.message;
+    } catch {
+      // Use the raw response when the server returns plain text.
+    }
+    throw new Error(message || `Request failed with status ${res.status}`);
   }
 
   return res.json();
@@ -27,6 +34,7 @@ export async function getLatestRegistrationPaymentAmount() {
 
   const res = await fetchWithAuth(url, {
     method: 'GET',
+    cache: 'no-store',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
   });

@@ -24,7 +24,6 @@ export default function StudentRequestCard({
     grade: (request?.grade as string) || "",
     gender: request?.gender || null,
     registrationDate: (request?.registrationDate as string) || "",
-    registrationPayment: (request?.registrationPayment as string) || "",
     studentActiveMonitor: (request?.studentActiveMonitor as string) || "NOT_GIVEN",
   });
 
@@ -40,7 +39,6 @@ export default function StudentRequestCard({
           grade: (request as any).grade || "",
           gender: request.gender || null,
           registrationDate: (request as any).registrationDate || "",
-          registrationPayment: (request as any).registrationPayment || "",
           studentActiveMonitor: (request as any).studentActiveMonitor || "NOT_GIVEN",
         });
       });
@@ -124,6 +122,7 @@ export default function StudentRequestCard({
 
 
   const formatValue = (key: string, value: unknown): string => {
+    if (key === "registrationPayment" && value === 0) return "0";
     if (!value) return "N/A";
 
     if (key === "dob" || key === "registrationDate") {
@@ -182,6 +181,13 @@ export default function StudentRequestCard({
 
   const isPending = !request.status || request.status === 'PENDING';
   const adminSource = isPending ? req : (studentData || req);
+  const savedFee = request.registrationPayment ?? (isPending ? null : studentData?.registrationPayment);
+  const feeFromHistory = savedFee == null ? request.registrationPaymentAtSubmission : null;
+  const registrationFeeField = displayField(
+    feeFromHistory != null ? "Registration Payment (fee in effect at submission)" : "Registration Payment",
+    savedFee ?? feeFromHistory,
+    "registrationPayment",
+  );
 
   const siblingItems = Array.isArray(req.siblings) ? req.siblings : [];
 
@@ -366,7 +372,7 @@ export default function StudentRequestCard({
                           <label className="mb-2 text-sm font-semibold text-slate-700">Registration Date</label>
                           <input type="date" name="registrationDate" value={adminDetails.registrationDate} onChange={handleAdminDetailsChange} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none" />
                         </div>
-                        {displayField("Registration Payment", req.registrationPayment, "registrationPayment")}
+                        {registrationFeeField}
                         <div className="flex flex-col">
                           <label className="mb-2 text-sm font-semibold text-slate-700">Student Active Monitor</label>
                           <select name="studentActiveMonitor" value={adminDetails.studentActiveMonitor} onChange={handleAdminDetailsChange} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none">
@@ -391,7 +397,7 @@ export default function StudentRequestCard({
                             Student record not loaded yet. Loading from student table...
                           </div>
                         )}
-                        {displayField("Registration Payment", adminSource?.registrationPayment ?? studentData?.registrationPayment, "registrationPayment")}
+                        {registrationFeeField}
                         <div className="flex flex-col">
                           <label className="mb-2 text-sm font-semibold text-slate-700">Student Active Monitor</label>
                           <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-900">{formatStudentActiveMonitor(studentData?.studentActiveMonitor ?? adminSource?.studentActiveMonitor)}</p>
