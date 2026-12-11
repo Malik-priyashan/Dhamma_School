@@ -33,7 +33,10 @@ export async function fetchAllStudents(grade?: string, name?: string): Promise<S
   return Array.isArray(data) ? data : [];
 }
 
-export async function getStudentById(id: string): Promise<StudentDTO | null> {
+export async function getStudentById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<(StudentDTO & { registrationPaymentAtSubmission?: number }) | null> {
   const url = studentApi(`/${id}`);
 
   const res = await fetchWithAuth(url, {
@@ -41,6 +44,7 @@ export async function getStudentById(id: string): Promise<StudentDTO | null> {
     credentials: 'include',
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
+    signal,
   });
 
   if (!res.ok) {

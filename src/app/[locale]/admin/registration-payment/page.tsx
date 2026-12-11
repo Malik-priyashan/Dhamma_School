@@ -1,24 +1,55 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { fetchWithAuth } from "../../../features/auth/api/authApi";
+
+const paymentUrl = "/api/proxy/registration-payment";
+const formatAmount = new Intl.NumberFormat("en-LK", { style: "currency", currency: "LKR" });
+
+type RegistrationFee = { id: string; amount: number; createdAt: string };
 
 export default function RegistrationPaymentPage() {
   const [amount, setAmount] = useState<number | "">("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
+  const [fees, setFees] = useState<RegistrationFee[] | null>(null);
+  const [loadingFees, setLoadingFees] = useState(true);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const isBusy = loading || loadingFees || deleteId !== null;
+
+  const loadFees = useCallback(async (signal?: AbortSignal) => {
+    setLoadingFees(true);
+    try {
+      const res = await fetchWithAuth(`${paymentUrl}/history`, { cache: "no-store", signal });
+      if (!res.ok) throw new Error("Failed to load registration fees.");
+      const history: RegistrationFee[] = await res.json();
+      if (!signal?.aborted) setFees(history);
+    } catch {
+      if (!signal?.aborted) setFees(null);
+    } finally {
+      if (!signal?.aborted) setLoadingFees(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadFees(controller.signal);
+    return () => controller.abort();
+  }, [loadFees]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount) return;
+    if (!amount || isBusy) return;
 
     setLoading(true);
     setMessage("");
     setStatus("idle");
+    setDeleteError("");
     
     try {
-      const res = await fetchWithAuth('/api/proxy/registration-payment', {
+      const res = await fetchWithAuth(paymentUrl, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -31,6 +62,7 @@ export default function RegistrationPaymentPage() {
         setMessage("Payment amount successfully updated!");
         setStatus("success");
         setAmount("");
+        await loadFees();
       } else {
         setMessage("Failed to update payment amount.");
         setStatus("error");
@@ -40,6 +72,23 @@ export default function RegistrationPaymentPage() {
       setStatus("error");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelete = async (fee: RegistrationFee) => {
+    if (isBusy || !window.confirm(`Delete the registration fee of ${formatAmount.format(fee.amount)}?`)) return;
+
+    setDeleteId(fee.id);
+    setDeleteError("");
+    setMessage("");
+    try {
+      const res = await fetchWithAuth(`${paymentUrl}/${encodeURIComponent(fee.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete the registration fee.");
+      await loadFees();
+    } catch {
+      setDeleteError("Failed to delete the registration fee. Please try again.");
+    } finally {
+      setDeleteId(null);
     }
   };
 
@@ -57,6 +106,46 @@ export default function RegistrationPaymentPage() {
           </svg>
         </div>
       </div>
+
+      <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8" aria-labelledby="fee-history-heading" aria-busy={loadingFees}>
+        <h2 id="fee-history-heading" className="text-lg font-bold text-slate-900">Registration Fees</h2>
+        {deleteError && <p role="alert" className="mt-3 text-sm text-red-700">{deleteError}</p>}
+        {fees?.length ? (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {fees.map((fee, index) => (
+              <li key={fee.id} className="flex items-center justify-between gap-4 py-3">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    {formatAmount.format(fee.amount)}
+                    {index === 0 && <span className="ml-2 text-xs font-medium text-blue-700">Current fee</span>}
+                  </p>
+                  <time className="text-sm text-slate-500" dateTime={fee.createdAt}>
+                    {new Date(fee.createdAt).toLocaleString("en-LK", { dateStyle: "medium", timeStyle: "short" })}
+                  </time>
+                </div>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleDelete(fee)}
+                  aria-label={`Delete registration fee of ${formatAmount.format(fee.amount)}`}
+                  className="rounded-lg px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {deleteId === fee.id ? "Deleting..." : "Delete"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : loadingFees ? (
+          <p role="status" className="mt-3 text-sm text-slate-500">Loading registration fees...</p>
+        ) : fees ? (
+          <p className="mt-3 text-sm text-slate-500">No registration fees have been added.</p>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <p role="alert" className="text-red-700">Failed to load registration fees.</p>
+            <button type="button" disabled={isBusy} onClick={() => void loadFees()} className="font-semibold text-blue-700 hover:underline">Retry</button>
+          </div>
+        )}
+      </section>
 
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="p-6 md:p-8">
@@ -86,7 +175,7 @@ export default function RegistrationPaymentPage() {
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={loading || !amount}
+                disabled={isBusy || !amount}
                 className="w-full sm:w-auto inline-flex justify-center items-center px-6 py-3 rounded-xl bg-blue-600 text-white font-medium text-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-blue-500/30"
               >
                 {loading ? (
