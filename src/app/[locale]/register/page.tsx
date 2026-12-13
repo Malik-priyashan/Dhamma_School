@@ -407,7 +407,7 @@ export default function RegisterPage() {
               {codeSent && !verificationToken && (
                 <div className="mt-5 border-t border-neutral-200 pt-4">
                   <p className="mb-3 text-xs text-neutral-600">{t("verification_enter_code")}</p>
-                  <div className="flex items-center gap-2 sm:gap-3" role="group" aria-label={t("verification_enter_code")}>
+                  <div className="flex items-center gap-2 sm:gap-3" role="group" aria-label={t("verification_enter_code")} aria-describedby="verification-spam-hint">
                     {code.map((digit, index) => (
                       <input key={index} ref={element => { codeInputs.current[index] = element; }}
                         type="text" inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"}
@@ -430,6 +430,7 @@ export default function RegisterPage() {
                         className="h-12 w-10 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-white text-center text-xl font-semibold text-neutral-900 shadow-sm outline-none transition focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 sm:max-w-12" />
                     ))}
                   </div>
+                  <p id="verification-spam-hint" className="mt-2 text-xs font-medium text-red-700">{t("verification_spam_hint")}</p>
                   <button type="button" onClick={confirmCode} disabled={verifyingCode || code.some(digit => !digit)}
                     className="mt-4 rounded-xl border border-neutral-900 bg-white px-5 py-2 text-xs font-semibold text-neutral-900 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40">
                     {verifyingCode ? t("verification_checking") : t("verification_confirm")}

@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { StudentRequest } from "../types/types";
 import { fetchAllStudents, getStudentById } from "../api/studentRequestsApi";
+import { isStudentGrade, STUDENT_GRADES } from "../../studentform/grades";
 
 export default function StudentRequestCard({
   request,
@@ -21,7 +22,7 @@ export default function StudentRequestCard({
     indexNo: (request?.indexNo as string) || "",
     libraryNo: (request?.libraryNo as string) || "",
     house: (request?.house as string) || "",
-    grade: (request?.grade as string) || "",
+    grade: "",
     gender: request?.gender || null,
     registrationDate: (request?.registrationDate as string) || "",
     studentActiveMonitor: (request?.studentActiveMonitor as string) || "NOT_GIVEN",
@@ -36,7 +37,7 @@ export default function StudentRequestCard({
           indexNo: (request as any).indexNo || "",
           libraryNo: (request as any).libraryNo || "",
           house: (request as any).house || "",
-          grade: (request as any).grade || "",
+          grade: "",
           gender: request.gender || null,
           registrationDate: (request as any).registrationDate || "",
           studentActiveMonitor: (request as any).studentActiveMonitor || "NOT_GIVEN",
@@ -61,7 +62,7 @@ export default function StudentRequestCard({
       req.student?.uuid ||
       req.id;
 
-    if (request.status !== 'PENDING') {
+    if (request.status === 'ACCEPTED') {
       const loadStudent = async () => {
         try {
           if (studentLookupId) {
@@ -180,6 +181,7 @@ export default function StudentRequestCard({
   };
 
   const isPending = !request.status || request.status === 'PENDING';
+  const hasSubmittedGrade = isStudentGrade(request.grade);
   const adminSource = isPending ? req : (studentData || req);
   const savedFee = request.registrationPayment ?? (isPending ? null : studentData?.registrationPayment);
   const feeFromHistory = savedFee == null ? request.registrationPaymentAtSubmission : null;
@@ -222,7 +224,7 @@ export default function StudentRequestCard({
               <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                 {request.fullNameWithSurname || "Student Request Details"}
               </h2>
-              <div className="mt-1 flex items-center gap-3">
+              <div className="mt-1 flex items-center gap-3" aria-live="polite">
                 {request.status && (
                   <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
                     request.status === 'ACCEPTED' ? 'bg-green-50 text-green-700 ring-green-600/20' :
@@ -254,6 +256,7 @@ export default function StudentRequestCard({
               {displayField("Phone 1", request.phone1, "phone1")}
               {displayField("Phone 2", pick(req.phone2, req.phoneMobile), "phone2")}
               {displayField("Date of Birth", request.dob, "dob")}
+              {displayField("Submitted Grade", request.grade, "grade")}
             </div>
           </section>
 
@@ -347,15 +350,15 @@ export default function StudentRequestCard({
                           <label className="mb-2 text-sm font-semibold text-slate-700">House</label>
                           <input type="text" name="house" value={adminDetails.house} onChange={handleAdminDetailsChange} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none" />
                         </div>
-                        <div className="flex flex-col">
-                          <label className="mb-2 text-sm font-semibold text-slate-700">Grade</label>
-                          <select name="grade" value={adminDetails.grade} onChange={handleAdminDetailsChange} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none">
-                            <option value="">Select Grade</option>
-                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((grade) => (
-                              <option key={grade} value={grade}>{grade}</option>
-                            ))}
-                          </select>
-                        </div>
+                        {!hasSubmittedGrade && (
+                          <label className="flex flex-col">
+                            <span className="mb-2 text-sm font-semibold text-slate-700">Grade</span>
+                            <select name="grade" value={adminDetails.grade} onChange={handleAdminDetailsChange} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none">
+                              <option value="">Select Grade</option>
+                              {STUDENT_GRADES.map((grade) => <option key={grade} value={grade}>{grade}</option>)}
+                            </select>
+                          </label>
+                        )}
                         <div className="flex flex-col">
                           <label className="mb-2 text-sm font-semibold text-slate-700">Gender</label>
                           <div role="group" aria-label="Gender" className="flex rounded-lg border border-slate-300 p-1">
@@ -383,12 +386,13 @@ export default function StudentRequestCard({
                       </>
                     ) : (
                       <>
-                        {studentData ? (
+                        {studentData || request.status === 'REJECTED' ? (
                           <>
                             {displayField("Index No", adminSource?.indexNo ?? studentData?.indexNo, "indexNo")}
                             {displayField("Library No", adminSource?.libraryNo ?? studentData?.libraryNo, "libraryNo")}
                             {displayField("House", adminSource?.house ?? studentData?.house, "house")}
-                            {displayField("Grade", adminSource?.grade ?? studentData?.grade, "grade")}
+                            {studentData?.grade && studentData.grade !== request.grade &&
+                              displayField("Enrolled Grade", studentData.grade, "grade")}
                             {displayField("Gender", adminSource?.gender ?? studentData?.gender, "gender")}
                             {displayField("Registration Date", adminSource?.registrationDate ?? studentData?.registrationDate, "registrationDate")}
                           </>
@@ -411,18 +415,21 @@ export default function StudentRequestCard({
 
           {onAccept && onReject && (
             <section className="flex justify-end gap-4 border-t-2 border-slate-300 pt-6 mt-6">
-              {processingId === request.id ? (
+              {!isPending ? (
+                <span className="flex items-center px-4 py-2 text-slate-500 font-medium bg-slate-100 rounded-lg">
+                  Status: {request.status}
+                </span>
+              ) : processingId === request.id ? (
                 <span className="text-sm font-medium text-slate-500 flex items-center px-4 py-2">Processing...</span>
               ) : (
                 <>
                   <button
-                    onClick={(e) => onAccept && onAccept(e, { ...request, ...adminDetails })}
-                    disabled={!!request.status && request.status !== 'PENDING'}
-                    className={`flex items-center gap-2 rounded-lg px-6 py-3 font-medium transition-colors shadow-sm
-                      ${(!request.status || request.status === 'PENDING')
-                        ? 'bg-green-600 text-white hover:bg-green-700'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed hidden'
-                      }`}
+                    onClick={(e) => onAccept(e, {
+                      ...request,
+                      ...adminDetails,
+                      grade: hasSubmittedGrade ? request.grade : adminDetails.grade,
+                    })}
+                    className="flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 font-medium text-white transition-colors shadow-sm hover:bg-green-700"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
@@ -431,23 +438,13 @@ export default function StudentRequestCard({
                   </button>
                   <button
                     onClick={(e) => onReject(e, request)}
-                    disabled={!!request.status && request.status !== 'PENDING'}
-                    className={`flex items-center gap-2 rounded-lg px-6 py-3 font-medium transition-colors shadow-sm
-                      ${(!request.status || request.status === 'PENDING')
-                        ? 'bg-red-600 text-white hover:bg-red-700'
-                        : 'bg-slate-200 text-slate-400 cursor-not-allowed hidden'
-                      }`}
+                    className="flex items-center gap-2 rounded-lg bg-red-600 px-6 py-3 font-medium text-white transition-colors shadow-sm hover:bg-red-700"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                     Reject Student
                   </button>
-                  {!!request.status && request.status !== 'PENDING' && (
-                    <span className="flex items-center px-4 py-2 text-slate-500 font-medium bg-slate-100 rounded-lg">
-                      Status: {request.status}
-                    </span>
-                  )}
                 </>
               )}
             </section>
