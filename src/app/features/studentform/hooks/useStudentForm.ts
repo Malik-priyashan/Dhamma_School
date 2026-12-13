@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { StudentDTO, Sibling } from "../types/types";
 import { submitStudentRequest } from "../api/studentRequestApi";
 import { buildStudentDTO } from "../dto/dto";
+import { isStudentGrade } from "../grades";
 import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from "../../../../config";
 import { loadDraftStudentImage, saveDraftStudentImage } from "./studentImageDraftStorage";
 
@@ -23,6 +24,7 @@ function saveFormDraft(data: StudentDTO, step: number) {
 }
 
 export function useStudentForm(initial?: Partial<StudentDTO>) {
+  const t = useTranslations("form");
   const [data, setData] = useState<StudentDTO>(() => {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -42,7 +44,7 @@ export function useStudentForm(initial?: Partial<StudentDTO>) {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return parsed.step ?? 1;
+        return isStudentGrade(data.grade) ? (parsed.step ?? 1) : 1;
       }
     } catch {
       // ignore
@@ -123,6 +125,10 @@ export function useStudentForm(initial?: Partial<StudentDTO>) {
   }
 
   async function submit() {
+    if (!isStudentGrade(data.grade)) {
+      throw new Error(t('gradeRequired'));
+    }
+
     // Ensure agreeToTerms flag exists
     if (!data.agreeToTerms) {
       throw new Error("Must agree to terms");
@@ -307,6 +313,11 @@ export function useStudentFormUI({ step, setFieldAction, submitAction, data }: {
 
       if (!hasName || !hasDob || !hasPhone || !hasAddress || !hasSchool) {
         notify(t('form.fillRequiredFields') || 'Please fill required fields', 'error');
+        return false;
+      }
+
+      if (!isStudentGrade(data.grade)) {
+        notify(t('form.gradeRequired'), 'error');
         return false;
       }
     }

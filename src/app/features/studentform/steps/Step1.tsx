@@ -3,6 +3,7 @@
 import React from "react";
 import { StepProps, YesNo } from "../types/types";
 import { useTranslations } from "next-intl";
+import { STUDENT_GRADES } from "../grades";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/webp"];
@@ -133,14 +134,26 @@ export default function Step1({ data, onChange, onValidationError }: StepProps) 
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
         <label className="block">
+          <span className="text-sm font-medium text-black">{t('form.registrationGrade', { year: 2027 })}<span className="text-red-500 ml-1">*</span></span>
+          <select
+            name="grade"
+            required
+            value={data.grade ?? ''}
+            onChange={(e) => onChange('grade', e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-black px-3 py-2 shadow-sm bg-white text-black"
+          >
+            <option value="">{t('form.selectGrade')}</option>
+            {STUDENT_GRADES.map((grade) => <option key={grade} value={grade}>{grade}</option>)}
+          </select>
+        </label>
+
+        <label className="block">
           <span className="text-sm font-medium text-black">{t('form.earlierSchool')}</span>
           <select value={data.earlierSchool ?? 'NO'} onChange={(e) => onChange('earlierSchool', e.target.value as YesNo)} className="mt-1 block w-full rounded-lg border border-black px-3 py-2 shadow-sm bg-white text-black">
             <option value="NO">{t('form.earlierSchoolNo')}</option>
             <option value="YES">{t('form.earlierSchoolYes')}</option>
           </select>
         </label>
-
-        <div />
       </div>
 
       {data.earlierSchool === 'YES' && (

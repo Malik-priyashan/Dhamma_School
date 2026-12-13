@@ -9,6 +9,7 @@ import { useStudentRequests } from "../../../features/studentrequest/hooks/useSt
 import StudentRequestCard from "../../../features/studentrequest/components/StudentRequestCard";
 import { StudentRequest } from "../../../features/studentrequest/types/types";
 import { acceptStudentRequest, rejectStudentRequest } from "../../../features/studentrequest/api/studentRequestsApi";
+import { isStudentGrade } from "../../../features/studentform/grades";
 import LoadingPage from "../../../components/ui/LoadingPage";
 
 export default function StudentRequestsPage() {
@@ -51,7 +52,7 @@ export default function StudentRequestsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   // Keep hook call unconditional to preserve hooks order; enable fetching only when authenticated
-  const { data, total, totalPages, loading, error, refetch } = useStudentRequests(
+  const { data, total, totalPages, loading, error, markRejected, refetch } = useStudentRequests(
     !!isAuthenticated,
     currentPage,
     15,
@@ -66,19 +67,18 @@ export default function StudentRequestsPage() {
 
   const handleAccept = async (e: React.MouseEvent, req: StudentRequest) => {
     e.stopPropagation();
+    if (!req.id || processingId === req.id || (req.status && req.status !== 'PENDING')) return;
     if (!req.gender) return alert("Select girl or boy before approving.");
-    if (!Array.from({ length: 11 }, (_, i) => String(i + 1)).includes(req.grade || '')) return alert("Select a grade from 1 to 11 before approving.");
+    if (!isStudentGrade(req.grade)) return alert("Select a grade from 1 to 11 before approving.");
     const feeFromHistory = req.registrationPayment == null ? req.registrationPaymentAtSubmission : null;
     const confirmation = feeFromHistory == null
       ? "Are you sure you want to accept this student request and save to the student table?"
       : `Accept this student request and save the registration fee of LKR ${feeFromHistory} that was in effect when it was submitted?`;
     if (!confirm(confirmation)) return;
     
-    setProcessingId(req.id || null);
+    setProcessingId(req.id);
     try {
-      if (req.id) {
-        await acceptStudentRequest(req.id, req, feeFromHistory ?? undefined);
-      }
+      await acceptStudentRequest(req.id, req, feeFromHistory ?? undefined);
       alert("Student accepted and successfully saved to student database!");
       refetch();
     } catch (err: any) {
@@ -91,15 +91,15 @@ export default function StudentRequestsPage() {
 
   const handleReject = async (e: React.MouseEvent, req: StudentRequest) => {
     e.stopPropagation();
+    if (!req.id || processingId === req.id || (req.status && req.status !== 'PENDING')) return;
     if (!confirm("Are you sure you want to reject this student request?")) return;
     
-    setProcessingId(req.id || null);
+    setProcessingId(req.id);
     try {
-      if (req.id) {
-        await rejectStudentRequest(req.id);
-        alert("Student request rejected.");
-        refetch();
-      }
+      await rejectStudentRequest(req.id);
+      setSelected((current) => current?.id === req.id ? { ...current, status: 'REJECTED' } : current);
+      markRejected(req.id);
+      void refetch();
     } catch (err: any) {
       alert("Error rejecting student: " + err.message);
     } finally {

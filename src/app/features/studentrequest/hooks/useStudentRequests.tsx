@@ -37,5 +37,11 @@ export function useStudentRequests(enabled = true, pageNum = 1, limitNum = 15, s
     load();
   }, [load, enabled]);
 
-  return { data, total, page, limit, totalPages, loading, error, refetch: load } as const;
+  const markRejected = (id: string) => {
+    setData((requests) => requests.map((request) => (
+      request.id === id ? { ...request, status: 'REJECTED' } : request
+    )));
+  };
+
+  return { data, total, page, limit, totalPages, loading, error, markRejected, refetch: load } as const;
 }
